@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sisters’ Services | SAMN</title>
 <style>
-:root{--navy:#142d50;--gold:#c8a45d;--gold-pale:#f4ecd9;--ink:#243247;--muted:#64748b;--paper:#fbfaf7;--line:#e5e7eb;--teal:#277b79}
+:root{--navy:#142d50;--gold:#c8a45d;--gold-pale:#f4ecd9;--ink:#243247;--muted:#64748b;--paper:#fbfaf7;--line:#e5e7eb;--teal:#277b79;--err:#9b2c2c}
 *{box-sizing:border-box}
 body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);background:var(--paper);line-height:1.6}
 a{color:inherit;text-decoration:none}
@@ -29,6 +29,25 @@ a.tile:focus-visible{box-shadow:0 0 0 3px var(--teal)}
 .tile.off .go{color:var(--muted);font-weight:600}
 .help{margin-top:30px;font-size:13px;color:var(--muted)}
 .help a{color:var(--teal);text-decoration:underline;text-underline-offset:2px;overflow-wrap:anywhere}
+
+/* Member documents */
+#docs-form{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+#docs-form label{display:flex;flex-direction:column;flex:1 1 200px;font-size:13px;font-weight:650;color:var(--navy);gap:4px}
+#docs-form input{font:inherit;font-weight:400;color:var(--ink);padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#fff}
+#docs-form input:focus-visible{outline:3px solid var(--teal);outline-offset:1px;border-color:var(--teal)}
+#docs-form button{flex:1 1 100%;font:inherit;font-weight:750;font-size:14px;color:#fff;background:var(--navy);border:0;border-radius:8px;padding:11px 16px;cursor:pointer}
+#docs-form button:hover{background:#0f2340}
+#docs-form button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+#docs-form button:disabled{opacity:.6;cursor:wait}
+#docs-msg{margin-top:12px;font-size:14px;color:var(--muted)}
+#docs-msg.error{color:var(--err);font-weight:600}
+#docs-list h3{margin:22px 0 6px;font-size:15px;color:var(--navy);padding-bottom:4px;border-bottom:1px solid var(--line)}
+#docs-list ul{list-style:none;margin:0;padding:0}
+#docs-list li{padding:8px 0;border-bottom:1px solid var(--line)}
+#docs-list li:last-child{border-bottom:0}
+#docs-list a{font-weight:650;color:var(--teal);text-decoration:underline;text-underline-offset:2px}
+#docs-list .meta{display:block;font-size:13px;color:var(--muted)}
+#docs-hello{margin:18px 0 0;font-weight:650;color:var(--navy)}
 </style>
 </head>
 <body>
@@ -55,6 +74,25 @@ a.tile:focus-visible{box-shadow:0 0 0 3px var(--teal)}
   <span class="go" id="card-go">Open my membership</span>
  </a>
 
+ <section class="tile" id="docs" aria-labelledby="docs-title">
+  <h2 id="docs-title">Member documents</h2>
+  <p>Download the SAMN Constitution and conference presentations. For members only.</p>
+
+  <form id="docs-form" novalidate>
+   <label>Membership number
+    <input id="docs-number" name="membership_number" autocomplete="off" autocapitalize="characters" placeholder="SAMN-ZA-007" required>
+   </label>
+   <label>Surname
+    <input id="docs-surname" name="surname" autocomplete="family-name" required>
+   </label>
+   <button type="submit" id="docs-btn">Show my documents</button>
+  </form>
+
+  <div id="docs-msg" role="status" aria-live="polite"></div>
+  <p id="docs-hello" hidden></p>
+  <div id="docs-list"></div>
+ </section>
+
  <p class="help">Cannot find your membership? Write to <a href="mailto:southernafricamuslimahnetwork@gmail.com">southernafricamuslimahnetwork@gmail.com</a> or message us on <a href="https://wa.me/26659537865" target="_blank" rel="noopener">WhatsApp</a>.</p>
 </main>
 <script>
@@ -68,6 +106,11 @@ if (!CARD_LIVE) {
   document.getElementById('card-text').textContent = 'Not open yet. We will announce when your card is ready.';
   document.getElementById('card-go').textContent = 'Opening soon';
 }
-</script>
-</body>
-</html>
+
+// Member documents
+(function () {
+  var LOGIN_URL = 'https://prkjdqokorqiqdnumuoq.supabase.co/functions/v1/member-login';
+  var ORDER = ['Constitution', 'Presentation', 'Resources'];
+
+  var form = document.getElementById('docs-form');
+  var btn = document.getElementById('docs-btn
