@@ -113,4 +113,106 @@ if (!CARD_LIVE) {
   var ORDER = ['Constitution', 'Presentation', 'Resources'];
 
   var form = document.getElementById('docs-form');
-  var btn = document.getElementById('docs-btn
+  var btn = document.getElementById('docs-btn');
+  var msg = document.getElementById('docs-msg');
+  var hello = document.getElementById('docs-hello');
+  var list = document.getElementById('docs-list');
+
+  function say(text, isError) {
+    msg.textContent = text || '';
+    msg.className = isError ? 'error' : '';
+  }
+
+  function formatDate(d) {
+    if (!d) return '';
+    var dt = new Date(d);
+    return isNaN(dt) ? '' : dt.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  function render(resources) {
+    list.textContent = '';
+    var groups = {};
+    resources.forEach(function (r) {
+      var c = (r.category || 'Other').trim();
+      (groups[c] = groups[c] || []).push(r);
+    });
+    var names = Object.keys(groups).sort(function (a, b) {
+      var ia = ORDER.indexOf(a), ib = ORDER.indexOf(b);
+      if (ia === -1) ia = 99;
+      if (ib === -1) ib = 99;
+      return ia - ib || a.localeCompare(b);
+    });
+    names.forEach(function (name) {
+      var h = document.createElement('h3');
+      h.textContent = name === 'Presentation' ? 'Presentations' : name;
+      list.appendChild(h);
+      var ul = document.createElement('ul');
+      groups[name].forEach(function (r) {
+        var li = document.createElement('li');
+        var a = document.createElement('a');
+        a.href = r.url;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = (r.title || 'Document').trim();
+        li.appendChild(a);
+        var bits = [];
+        if (r.presenter) bits.push(r.presenter.trim());
+        var d = formatDate(r.date);
+        if (d) bits.push(d);
+        if (bits.length) {
+          var m = document.createElement('span');
+          m.className = 'meta';
+          m.textContent = bits.join(', ');
+          li.appendChild(m);
+        }
+        ul.appendChild(li);
+      });
+      list.appendChild(ul);
+    });
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var number = document.getElementById('docs-number').value.trim();
+    var surname = document.getElementById('docs-surname').value.trim();
+    if (!number || !surname) {
+      say('Enter both your membership number and your surname.', true);
+      return;
+    }
+    btn.disabled = true;
+    say('Checking your membership…');
+    hello.hidden = true;
+    list.textContent = '';
+
+    fetch(LOGIN_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ membership_number: number, surname: surname })
+    })
+      .then(function (res) {
+        return res.json().then(function (data) { return { ok: res.ok, data: data }; });
+      })
+      .then(function (r) {
+        if (!r.ok) {
+          say(r.data.error || 'Something went wrong. Please try again.', true);
+          return;
+        }
+        var docs = r.data.resources || [];
+        hello.textContent = 'Welcome, ' + (r.data.member && r.data.member.name ? r.data.member.name : 'sister') + '.';
+        hello.hidden = false;
+        if (!docs.length) {
+          say('There are no documents available yet.');
+          return;
+        }
+        say('Links work for ' + (r.data.expires_in_minutes || 10) + ' minutes. Sign in again for fresh links.');
+        render(docs);
+      })
+      .catch(function () {
+        say('We could not reach the server. Check your internet connection and try again.', true);
+      })
+      .then(function () { btn.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>
