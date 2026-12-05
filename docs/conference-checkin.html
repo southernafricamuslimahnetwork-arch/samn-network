@@ -61,7 +61,7 @@ button.alt{background:transparent;color:var(--navy);border:1px solid var(--navy)
   let scanner = null, busy = false;
 
   // Default the day to today when it falls inside the conference
-  const today = new Date().toISOString().slice(0, 10);
+ const today = new Date().toLocaleDateString("en-CA");
   if ([...$("day").options].some((o) => o.value === today)) $("day").value = today;
 
   async function init() {
@@ -132,7 +132,12 @@ button.alt{background:transparent;color:var(--navy);border:1px solid var(--navy)
     scanner = new Html5Qrcode("reader");
     $("scan-btn").textContent = "Stop camera";
     try {
-      await scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: 240 }, (text) => { checkIn(text); });
+    let lastText = "", lastAt = 0;
+await scanner.start({ facingMode: "environment" }, { fps: 10, qrbox: 240 }, (text) => {
+  const n = Date.now();
+  if (text === lastText && n - lastAt < 5000) return;
+  lastText = text; lastAt = n; checkIn(text);
+});
     } catch (err) { $("s").textContent = "Could not open the camera. Allow camera access or type the number."; scanner = null; $("scan-btn").textContent = "Start camera scan"; }
   };
   init();
