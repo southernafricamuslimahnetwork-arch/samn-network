@@ -64,6 +64,13 @@ th{color:var(--mut);font-weight:600}td.id{white-space:nowrap;font-family:ui-mono
     <button id="refresh" class="alt">Refresh list</button><button id="csv" class="alt">Download CSV</button>
     <div class="wrap" id="list"></div>
   </div>
+
+  <div class="card">
+    <h2 style="margin:0;font-size:1.15rem">All registrations</h2>
+    <p class="mut">Every registered delegate, with payment status.</p>
+    <button id="reg-csv" class="alt">Download registrations CSV</button>
+    <div id="reg-s" class="status" role="status"></div>
+  </div>
 </div>
 </main>
 <script src="js/config.js"></script>
@@ -142,6 +149,26 @@ th{color:var(--mut);font-weight:600}td.id{white-space:nowrap;font-family:ui-mono
     a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
     a.download = "samn26-checkins-" + $("day").value + ".csv";
     document.body.appendChild(a); a.click(); a.remove();
+  };
+
+  /* ---- all registrations CSV ---- */
+  $("reg-csv").onclick = async () => {
+    const s = $("reg-s"); s.className = "status"; s.textContent = "Preparing…";
+    let all = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await sb.from("conference_registrations").select("*").order("reg_number").range(from, from + 999);
+      if (error) { s.textContent = "Could not load registrations: " + error.message; s.className = "status error"; return; }
+      all = all.concat(data); if (data.length < 1000) break;
+    }
+    if (!all.length) { s.textContent = "No registrations returned."; return; }
+    const cols = Object.keys(all[0]);
+    const q = (v) => { let t = v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v); if (/^[=@]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+    const lines = [cols.map(q).join(",")].concat(all.map((r) => cols.map((c) => q(r[c])).join(",")));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    a.download = "samn26-registrations-" + new Date().toLocaleDateString("en-CA") + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    s.textContent = all.length + " registrations downloaded.";
   };
 
   /* ---- check in ---- */
