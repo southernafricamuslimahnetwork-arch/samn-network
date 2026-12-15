@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>SAMN Conference: Evaluation results</title>
+<style>
+:root{--navy:#162d52;--gold:#c9a24b;--bg:#f6f7fa;--tx:#1b2433;--card:#fff;--bd:#d8dde6;--mut:#5b6785;--bar:#162d52;--good:#1b7a3a;--bad:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1624;--tx:#e8ecf3;--card:#18233a;--bd:#2c3a55;--mut:#a9b3cf;--bar:#e3c987;--good:#6fd08c;--bad:#ff8a80}}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Arial,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:var(--navy);color:#fff;padding:.7rem 1.2rem;border-bottom:4px solid var(--gold);display:flex;align-items:center;gap:.8rem}
+header img{width:52px;height:52px;border-radius:50%;background:#fff;flex:none}header h1{margin:0;font-size:1.05rem}
+main{max-width:860px;margin:0 auto;padding:1rem}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:1rem;margin-bottom:1rem}
+h2{margin:0 0 .6rem;font-size:1.15rem}
+label{display:block;margin:.6rem 0 .2rem;font-weight:600;font-size:.9rem}
+input{width:100%;padding:.6rem;border:1px solid var(--bd);border-radius:6px;font:inherit;background:var(--card);color:var(--tx)}
+button{background:var(--navy);color:#fff;border:0;border-radius:6px;padding:.65rem 1rem;font:inherit;font-weight:600;cursor:pointer;margin-top:.7rem;margin-right:.4rem}
+button.alt{background:transparent;color:var(--navy);border:1px solid var(--navy)}
+@media (prefers-color-scheme:dark){button.alt{color:#e3c987;border-color:#e3c987}}
+:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.hidden{display:none}.status{min-height:1.2rem;font-size:.9rem;margin-top:.5rem}.error{color:var(--bad)}
+.mut{color:var(--mut);font-size:.9rem}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin-bottom:1rem}
+.tile{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:.8rem 1rem}
+.tile .n{font-size:1.9rem;font-weight:700;line-height:1.1}.tile .l{color:var(--mut);font-size:.85rem}
+.bars{display:grid;gap:.55rem}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) 3.2rem;gap:.2rem .8rem;align-items:center}
+.bar .name{grid-column:1/-1;font-size:.92rem}
+.track{height:12px;background:var(--bd);border-radius:6px;overflow:hidden}.fill{height:100%;background:var(--bar);border-radius:6px}
+.val{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.split{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--bd);margin:.5rem 0}
+.split i{display:block;height:100%}
+.legend{display:flex;gap:1rem;flex-wrap:wrap;font-size:.85rem;color:var(--mut)}
+.cm{border-top:1px solid var(--bd);padding:.6rem 0}.cm:first-of-type{border-top:0}
+.cm .who{color:var(--mut);font-size:.8rem}.q{font-size:.75rem;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.tag{display:inline-block;font-size:.72rem;border:1px solid var(--good);color:var(--good);border-radius:10px;padding:0 .45rem;margin-left:.4rem}
+.tabs{display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:.5rem}.tabs button{margin:0}.tabs button[aria-pressed=true]{background:var(--gold);color:#1b2433}
+</style>
+</head>
+<body>
+<header><img src="assets/samn-logo.jpeg" alt="SAMN logo" onerror="this.style.display='none'"><h1>4th Annual SAMN Conference: Evaluation results</h1></header>
+<main>
+<form id="login" class="card">
+  <label for="em">Email</label><input id="em" type="email" required autocomplete="username">
+  <label for="pw">Password</label><input id="pw" type="password" required autocomplete="current-password">
+  <button type="submit">Sign in</button><div id="login-status" class="status" role="status"></div>
+</form>
+
+<div id="app" class="hidden">
+  <div class="card"><span id="who" class="mut"></span> <button id="refresh" class="alt">Refresh</button><button id="csv" class="alt">Download all responses (CSV)</button><button id="logout" class="alt">Sign out</button>
+    <div id="s" class="status" role="status"></div></div>
+  <div class="tiles" id="tiles"></div>
+  <div class="card"><h2>Average rating (out of 5)</h2><div class="bars" id="ratings"></div></div>
+  <div class="card"><h2>Likelihood to recommend</h2><div id="nps"></div></div>
+  <div class="card"><h2>Would attend next year</h2><div id="again"></div></div>
+  <div class="card"><h2>Comments</h2>
+    <div class="tabs" id="tabs"></div>
+    <label style="display:flex;gap:.5rem;align-items:center;font-weight:500;margin:.2rem 0 .4rem"><input type="checkbox" id="quoteonly" style="width:auto"> Only show comments we may quote</label>
+    <div id="comments"></div></div>
+</div>
+</main>
+<script src="js/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const cfg = window.SAMN_CONFIG || {};
+  const sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY, { auth: { persistSession: true } });
+  const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const ITEMS = [
+    ["venue","Venue and facilities"],["programme","Programme and session content"],["speakers","Quality of speakers and facilitators"],
+    ["theme","Relevance of the theme"],["organisation","Overall organisation and communication"],["registration","Registration and payment process"],
+    ["hospitality","Hospitality, meals and accommodation"],["networking","Networking and fellowship opportunities"],["overall","Overall satisfaction"]
+  ];
+  const FIELDS = [["most_valuable","Most valuable"],["improve","Improve next time"],["future_topics","Topics for the 5th conference"]];
+  let rows = [], field = "most_valuable";
+  const avg = (a) => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+  const pct = (n, t) => t ? Math.round((n / t) * 100) : 0;
+  const say = (m, c = "") => { $("s").textContent = m; $("s").className = "status " + c; };
+
+  async function init() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return;
+    const { data } = await sb.from("samn_officer_profiles").select("full_name, role").eq("user_id", session.user.id).maybeSingle();
+    if (!data || !["continental_admin", "country_officer"].includes(data.role)) {
+      await sb.auth.signOut(); $("login-status").textContent = "This account is not an authorised SAMN officer."; $("login-status").className = "status error"; return;
+    }
+    $("who").textContent = "Signed in: " + (data.full_name || session.user.email);
+    $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+    load();
+  }
+  $("login").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const { error } = await sb.auth.signInWithPassword({ email: $("em").value.trim().toLowerCase(), password: $("pw").value });
+    if (error) { $("login-status").textContent = "Sign-in failed."; $("login-status").className = "status error"; return; }
+    $("pw").value = ""; init();
+  });
+  $("logout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  $("refresh").onclick = load;
+
+  async function load() {
+    say("Loading…");
+    const [r, t] = await Promise.all([sb.rpc("conf_evaluation_responses"), sb.rpc("conf_total_registered")]);
+    if (r.error) { say("Could not load results: " + r.error.message, "error"); return; }
+    rows = r.data || [];
+    say(rows.length ? "" : "No evaluations submitted yet.");
+    render(typeof t.data === "number" ? t.data : null);
+  }
+
+  function render(totalReg) {
+    const n = rows.length;
+    const overall = avg(rows.map((r) => Number((r.ratings || {}).overall)).filter(Boolean));
+    const scores = rows.map((r) => r.nps), P = scores.filter((s) => s >= 9).length, D = scores.filter((s) => s <= 6).length, Pa = n - P - D;
+    const npsScore = n ? Math.round(((P - D) / n) * 100) : null;
+    $("tiles").innerHTML =
+      tile(n, "responses" + (totalReg ? " (" + pct(n, totalReg) + "% of " + totalReg + " registered)" : "")) +
+      tile(overall == null ? "–" : overall.toFixed(1), "overall satisfaction, out of 5") +
+      tile(npsScore == null ? "–" : (npsScore > 0 ? "+" : "") + npsScore, "net promoter score") +
+      tile(pct(rows.filter((r) => r.attend_again === "Yes").length, n) + "%", "would attend next year");
+
+    $("ratings").innerHTML = ITEMS.map(([k, label]) => {
+      const a = avg(rows.map((r) => Number((r.ratings || {})[k])).filter(Boolean));
+      return `<div class="bar"><div class="name">${esc(label)}</div><div class="track"><div class="fill" style="width:${a ? (a / 5) * 100 : 0}%"></div></div><div class="val">${a == null ? "–" : a.toFixed(1)}</div></div>`;
+    }).join("");
+
+    $("nps").innerHTML = n ? `<div class="split" role="img" aria-label="${P} promoters, ${Pa} passives, ${D} detractors">
+        <i style="width:${pct(P, n)}%;background:var(--good)"></i><i style="width:${pct(Pa, n)}%;background:#b8b8b8"></i><i style="width:${pct(D, n)}%;background:var(--bad)"></i></div>
+      <div class="legend"><span>Promoters (9–10): ${P}</span><span>Passives (7–8): ${Pa}</span><span>Detractors (0–6): ${D}</span><span>Average: ${avg(scores).toFixed(1)} / 10</span></div>` : '<p class="mut">No data yet.</p>';
+
+    $("again").innerHTML = '<div class="bars">' + ["Yes", "Maybe", "No"].map((o) => {
+      const c = rows.filter((r) => r.attend_again === o).length;
+      return `<div class="bar"><div class="name">${o}</div><div class="track"><div class="fill" style="width:${pct(c, n)}%"></div></div><div class="val">${c}</div></div>`;
+    }).join("") + "</div>";
+
+    $("tabs").innerHTML = FIELDS.map(([k, l]) => `<button class="alt" data-f="${k}" aria-pressed="${k === field}">${esc(l)}</button>`).join("");
+    comments();
+  }
+  const tile = (n, l) => `<div class="tile"><div class="n">${esc(n)}</div><div class="l">${esc(l)}</div></div>`;
+
+  function comments() {
+    const only = $("quoteonly").checked;
+    const list = rows.filter((r) => (r[field] || "").trim() && (!only || r.may_quote));
+    $("comments").innerHTML = list.length ? list.map((r) =>
+      `<div class="cm"><div>${esc(r[field])}</div><div class="who">${esc(r.member_name || "Anonymous")}${r.attended_as ? " · " + esc(r.attended_as) : ""} · ${esc(new Date(r.created_at).toLocaleDateString())}${r.may_quote ? '<span class="tag">may quote</span>' : ""}</div></div>`).join("")
+      : '<p class="mut">No comments to show.</p>';
+  }
+  $("tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-f]"); if (!b) return;
+    field = b.dataset.f;
+    [...$("tabs").children].forEach((x) => x.setAttribute("aria-pressed", x === b));
+    comments();
+  });
+  $("quoteonly").addEventListener("change", comments);
+
+  $("csv").onclick = () => {
+    if (!rows.length) return;
+    const q = (v) => { let t = v == null ? "" : String(v); if (/^[=@+\-]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; };
+    const head = ["Submitted", "Name", "Registration", "Attended as", ...ITEMS.map((i) => i[1]), "Recommend (0-10)", "Attend again", "Most valuable", "Improve", "Future topics", "May quote"];
+    const lines = [head.map(q).join(",")].concat(rows.map((r) => [
+      r.created_at, r.member_name || "Anonymous", r.reg_number, r.attended_as, ...ITEMS.map(([k]) => (r.ratings || {})[k]),
+      r.nps, r.attend_again, r.most_valuable, r.improve, r.future_topics, r.may_quote ? "Yes" : "No"].map(q).join(",")));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    a.download = "samn26-evaluations-" + new Date().toLocaleDateString("en-CA") + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  init();
+})();
+</script>
+</body>
+</html>
