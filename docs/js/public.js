@@ -75,7 +75,7 @@
       const { error } = await client.from("membership_applications").insert(payload);
       if (error) throw error;
       form.reset();
-      status.textContent = "Application submitted. An authorised SAMN officer will review it. Please keep your contact details available.";
+      status.textContent = "Application received. An authorised SAMN officer will review it. Once it is approved, you will receive an email with your membership number and an invitation to join the SAMN Members WhatsApp group. Please check your inbox and spam folder.";
       status.classList.add("success");
     } catch (error) {
       console.error("SAMN application submission failed:", error);
